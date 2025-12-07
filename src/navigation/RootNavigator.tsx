@@ -217,17 +217,17 @@ export const RootNavigator: React.FC = () => {
             options={{ title: "International Transfer", headerShown: false }}
           />
           <Stack.Screen name="Claim" component={ClaimScreen} options={{ title: "Claim Transfer" }} />
-          <Stack.Screen name="OffRamp" component={OffRampScreen} options={{ title: "On / Off Ramp" }} />
+          <Stack.Screen name="OffRamp" component={OffRampScreen} options={{ title: "Withdraw to Wallet", headerShown: false }} />
           <Stack.Screen name="TransactionHistory" component={TransactionHistoryScreen} options={{ headerShown: false }} />
           <Stack.Screen name="Tipping" component={TippingScreen} options={{ title: "Tipping" }} />
           {/* <Stack.Screen name="PaymentRequests" component={PaymentRequestsScreen} options={{ title: "Payment Requests" }} /> */}
           <Stack.Screen name="Invoices" component={InvoicesScreen} options={{ title: "Invoices" }} />
           <Stack.Screen name="CreateInvoice" component={CreateInvoiceScreen} options={{ title: "Create Invoice" }} />
           <Stack.Screen name="Gifts" component={GiftsScreen} options={{ title: "Gifts" }} />
-          <Stack.Screen name="Deposit" component={DepositScreen} options={{ title: "Deposit Funds" }} />
-          <Stack.Screen name="AddFunds" component={AddFundsScreen} options={{ title: "Add Funds" }} />
+          <Stack.Screen name="Deposit" component={DepositScreen} options={{ title: "Deposit Funds", headerShown: false }} />
+          <Stack.Screen name="AddFunds" component={AddFundsScreen} options={{ title: "Add Funds", headerShown: false }} />
           <Stack.Screen name="Providers" component={ProvidersScreen} options={{ title: "Select Provider", presentation: 'modal' }} />
-          <Stack.Screen name="Withdraw" component={WithdrawScreen} options={{ title: "Withdraw Funds" }} />
+          <Stack.Screen name="Withdraw" component={WithdrawScreen} options={{ title: "Withdraw Funds", headerShown: false }} />
         </Stack.Navigator>
       ) : (
         <Stack.Navigator screenOptions={{ ...screenOptions, headerShown: false }}>

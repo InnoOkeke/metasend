@@ -1,159 +1,459 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
-  TextInput,
-  SafeAreaView,
+  ScrollView,
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  Animated,
 } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { RootStackParamList } from "../navigation/RootNavigator";
+import { WebView } from "react-native-webview";
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "../providers/Web3AuthProvider";
 import { useTheme } from "../providers/ThemeProvider";
-import { spacing, typography } from "../utils/theme";
-import { TextField } from "../components/TextField";
+import { RootStackParamList } from "../navigation/RootNavigator";
+import { spacing, typography, borderRadius, shadows } from "../utils/theme";
+import type { ColorPalette } from "../utils/theme";
+import {
+  buildRampUrlWithSession,
+  getAvailableProviders,
+  getCoinbasePaymentMethods,
+  fetchCoinbasePaymentMethods,
+  getPaymentMethodName,
+  getPaymentMethodDescription,
+  getProviderInfo,
+  type PaymentMethod,
+  type RampProvider,
+} from "../services/ramp";
+import { useToast } from "../utils/toast";
+import { getUsdcBalance } from "../services/blockchain";
 
-type Props = NativeStackScreenProps<RootStackParamList, "Withdraw">;
+type WithdrawScreenProps = NativeStackScreenProps<RootStackParamList, "Withdraw">;
 
-export const WithdrawScreen: React.FC<Props> = ({ navigation }) => {
+export const WithdrawScreen: React.FC<WithdrawScreenProps> = ({ navigation }) => {
+  const { profile } = useAuth();
   const { colors } = useTheme();
-  const [activeTab, setActiveTab] = useState<"to" | "amount">("to");
-  const [recipient, setRecipient] = useState("");
-  const [amount, setAmount] = useState("");
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { showToast } = useToast();
 
-  const handleContinue = () => {
-    // TODO: Implement withdraw logic
-    console.log("Withdraw", { recipient, amount });
+  // Query USDC balance
+  const { data: usdcBalance } = useQuery({
+    queryKey: ["usdcBalance", profile?.walletAddress],
+    queryFn: () => {
+      if (!profile?.walletAddress) throw new Error("No wallet");
+      return getUsdcBalance(profile.walletAddress);
+    },
+    enabled: !!profile?.walletAddress,
+  });
+
+  const balance = usdcBalance ? parseFloat(usdcBalance) : 0;
+
+  const [selectedProvider, setSelectedProvider] = useState<RampProvider | null>(null);
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<PaymentMethod | null>(null);
+  const [availableProviders, setAvailableProviders] = useState<RampProvider[]>([]);
+  const [availablePaymentMethods, setAvailablePaymentMethods] = useState<PaymentMethod[]>([]);
+  const [loadingPaymentMethods, setLoadingPaymentMethods] = useState(false);
+  const [showWebView, setShowWebView] = useState(false);
+  const [webViewLoading, setWebViewLoading] = useState(true);
+  const [rampUrl, setRampUrl] = useState<string | null>(null);
+
+  const fadeAnim = useMemo(() => new Animated.Value(0), []);
+
+  // Fetch available providers on mount
+  useEffect(() => {
+    getAvailableProviders("offramp").then(providers => {
+      setAvailableProviders(providers);
+    });
+
+    // Fade in animation
+    Animated.timing(fadeAnim, {
+      toValue: 1,
+      duration: 300,
+      useNativeDriver: true,
+    }).start();
+  }, []);
+
+  // Fetch payment methods when Coinbase is selected
+  useEffect(() => {
+    if (selectedProvider === "coinbase" && profile?.walletAddress) {
+      setLoadingPaymentMethods(true);
+      fetchCoinbasePaymentMethods("offramp", profile.walletAddress)
+        .then(methods => {
+          setAvailablePaymentMethods(methods);
+        })
+        .catch(error => {
+          console.error("Error fetching payment methods:", error);
+          setAvailablePaymentMethods(getCoinbasePaymentMethods("offramp"));
+        })
+        .finally(() => {
+          setLoadingPaymentMethods(false);
+        });
+    } else {
+      setAvailablePaymentMethods([]);
+    }
+  }, [selectedProvider, profile?.walletAddress]);
+
+  const handleProviderSelect = (provider: RampProvider) => {
+    setSelectedProvider(provider);
+    const info = getProviderInfo(provider);
+
+    if (info.supportsPaymentMethods) {
+      setSelectedPaymentMethod(null);
+    } else {
+      openRamp(provider, null);
+    }
+  };
+
+  const handlePaymentMethodSelect = (method: PaymentMethod) => {
+    setSelectedPaymentMethod(method);
+    if (selectedProvider) {
+      openRamp(selectedProvider, method);
+    }
+  };
+
+  const openRamp = async (provider: RampProvider, paymentMethod: PaymentMethod | null) => {
+    if (!profile?.walletAddress) {
+      console.error("No wallet address available");
+      return;
+    }
+
+    try {
+      setWebViewLoading(true);
+
+      const url = await buildRampUrlWithSession({
+        provider,
+        type: "offramp",
+        walletAddress: profile.walletAddress,
+        assetSymbol: "USDC",
+        destinationNetwork: "base",
+        paymentMethod: paymentMethod ?? undefined,
+      });
+
+      setRampUrl(url);
+      setShowWebView(true);
+    } catch (error) {
+      console.error("Failed to build ramp URL:", error);
+      showToast("Failed to open payment provider", "error");
+    }
+  };
+
+  const closeRamp = () => {
+    setShowWebView(false);
+    setWebViewLoading(true);
+    setRampUrl(null);
+    setSelectedProvider(null);
+    setSelectedPaymentMethod(null);
+  };
+
+  const handleBack = () => {
+    if (selectedProvider) {
+      setSelectedProvider(null);
+      setSelectedPaymentMethod(null);
+    } else {
+      navigation.goBack();
+    }
   };
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={[styles.inner, { backgroundColor: colors.background }]}>
-        <Text style={[styles.headerText, { color: colors.textPrimary }]}>Withdraw USDC</Text>
+    <View style={styles.container}>
+      <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
+        {/* Header */}
+        <View style={styles.header}>
+          <TouchableOpacity onPress={handleBack} style={styles.backButton}>
+            <Text style={styles.backButtonText}>← Back</Text>
+          </TouchableOpacity>
+          <Text style={styles.title}>Withdraw via Local Payment</Text>
+          <Text style={styles.subtitle}>
+            Choose a payment provider to withdraw your funds
+          </Text>
 
-        {/* Tabs */}
-        <View style={styles.tabRow}>
-          <TouchableOpacity
-            style={[styles.tab, activeTab === "to" && { backgroundColor: colors.primary }]}
-            onPress={() => setActiveTab("to")}
-          >
-            <Text style={[styles.tabText, activeTab === "to" && { color: "#FFFFFF" }, { color: activeTab === "to" ? "#FFFFFF" : colors.textPrimary }]}>
-              To
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.tab, activeTab === "amount" && { backgroundColor: colors.primary }]}
-            onPress={() => setActiveTab("amount")}
-          >
-            <Text style={[styles.tabText, activeTab === "amount" && { color: "#FFFFFF" }, { color: activeTab === "amount" ? "#FFFFFF" : colors.textPrimary }]}>
-              Amount
-            </Text>
-          </TouchableOpacity>
+          {/* Balance Display */}
+          <View style={styles.balanceCard}>
+            <Text style={styles.balanceLabel}>Available Balance</Text>
+            <Text style={styles.balanceAmount}>{balance?.toFixed(2) || "0.00"} USDC</Text>
+          </View>
         </View>
 
-        {activeTab === "to" && (
-          <View style={styles.inputContainer}>
-            <TextField
-              label="Recipient"
-              value={recipient}
-              onChangeText={setRecipient}
-              placeholder="Enter email or wallet address"
-              autoFocus
-            />
-          </View>
+        {/* Provider Selection */}
+        {!selectedProvider && (
+          <Animated.View style={[styles.providerSection, { opacity: fadeAnim }]}>
+            <Text style={styles.sectionTitle}>Select Payment Provider</Text>
+            {availableProviders.map((provider) => {
+              const info = getProviderInfo(provider);
+              if (!info.supportsSell) return null;
+
+              return (
+                <TouchableOpacity
+                  key={provider}
+                  style={styles.providerCard}
+                  onPress={() => handleProviderSelect(provider)}
+                  activeOpacity={0.7}
+                >
+                  <View style={styles.providerContent}>
+                    <Text style={styles.providerLogo}>{info.logo}</Text>
+                    <View style={styles.providerInfo}>
+                      <Text style={styles.providerName}>{info.name}</Text>
+                      <Text style={styles.providerDescription}>
+                        {info.description}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={styles.chevron}>›</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </Animated.View>
         )}
 
-        {activeTab === "amount" && (
-          <View style={styles.amountContainer}>
-            <Text style={[styles.currencySymbol, { color: colors.textPrimary }]}>$</Text>
-            <TextInput
-              style={[styles.amountInput, { color: colors.textPrimary }]}
-              value={amount}
-              onChangeText={setAmount}
-              placeholder="0"
-              placeholderTextColor={colors.textSecondary}
-              keyboardType="numeric"
-              autoFocus
-            />
-            <Text style={[styles.currencyLabel, { color: colors.textSecondary }]}>USDC</Text>
-          </View>
-        )}
+        {/* Payment Method Selection (Coinbase only) */}
+        {selectedProvider === "coinbase" && (
+          <Animated.View style={[styles.paymentMethodSection, { opacity: fadeAnim }]}>
+            <Text style={styles.sectionTitle}>Select Payment Method</Text>
 
-        <TouchableOpacity
-          style={[styles.continueButton, { backgroundColor: colors.primary }]}
-          onPress={handleContinue}
-          disabled={!recipient || !amount}
-        >
-          <Text style={styles.continueButtonText}>Continue</Text>
-        </TouchableOpacity>
-      </View>
-    </SafeAreaView>
+            {loadingPaymentMethods ? (
+              <View style={styles.loadingContainer}>
+                <ActivityIndicator size="large" color={colors.primary} />
+                <Text style={styles.loadingText}>Loading payment methods...</Text>
+              </View>
+            ) : availablePaymentMethods.length > 0 ? (
+              availablePaymentMethods.map((method) => (
+                <TouchableOpacity
+                  key={method}
+                  style={styles.paymentMethodCard}
+                  onPress={() => handlePaymentMethodSelect(method)}
+                  activeOpacity={0.7}
+                >
+                  <View style={styles.paymentMethodContent}>
+                    <Text style={styles.paymentMethodName}>
+                      {getPaymentMethodName(method)}
+                    </Text>
+                    <Text style={styles.paymentMethodDescription}>
+                      {getPaymentMethodDescription(method)}
+                    </Text>
+                  </View>
+                  <Text style={styles.chevron}>›</Text>
+                </TouchableOpacity>
+              ))
+            ) : (
+              <Text style={styles.emptyText}>No payment methods available</Text>
+            )}
+          </Animated.View>
+        )}
+      </ScrollView>
+
+      {/* WebView Modal */}
+      <Modal
+        visible={showWebView}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onRequestClose={closeRamp}
+      >
+        <View style={styles.webViewContainer}>
+          <View style={styles.webViewHeader}>
+            <Text style={styles.webViewTitle}>
+              {selectedProvider && getProviderInfo(selectedProvider).name}
+            </Text>
+            <Pressable style={styles.closeButton} onPress={closeRamp}>
+              <Text style={styles.closeButtonText}>✕</Text>
+            </Pressable>
+          </View>
+
+          {webViewLoading && (
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator size="large" color={colors.primary} />
+              <Text style={styles.loadingText}>Loading...</Text>
+            </View>
+          )}
+
+          {rampUrl && (
+            <WebView
+              source={{ uri: rampUrl }}
+              style={styles.webView}
+              onLoadStart={() => setWebViewLoading(true)}
+              onLoadEnd={() => setWebViewLoading(false)}
+              onError={(syntheticEvent) => {
+                const { nativeEvent } = syntheticEvent;
+                console.error("WebView error:", nativeEvent);
+                setWebViewLoading(false);
+              }}
+            />
+          )}
+        </View>
+      </Modal>
+    </View>
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  inner: {
-    padding: spacing.lg,
-    flex: 1,
-  },
-  headerText: {
-    ...typography.subtitle,
-    fontSize: 16,
-    marginBottom: spacing.sm,
-  },
-  tabRow: {
-    flexDirection: "row",
-    gap: 8,
-    marginBottom: spacing.lg,
-  },
-  tab: {
-    flex: 1,
-    paddingVertical: spacing.md,
-    alignItems: "center",
-    borderRadius: 10,
-    backgroundColor: "transparent",
-    borderWidth: 1,
-    borderColor: "#E6E6E6",
-  },
-  tabText: {
-    ...typography.body,
-    fontWeight: "600",
-  },
-  inputContainer: {
-    marginBottom: spacing.lg,
-  },
-  amountContainer: {
-    alignItems: "center",
-    marginVertical: spacing.xl,
-  },
-  currencySymbol: {
-    ...typography.title,
-    fontSize: 40,
-    marginBottom: spacing.sm,
-  },
-  amountInput: {
-    ...typography.title,
-    fontSize: 48,
-    textAlign: "center",
-    width: "100%",
-  },
-  currencyLabel: {
-    ...typography.body,
-    fontSize: 16,
-    marginTop: spacing.sm,
-  },
-  continueButton: {
-    paddingVertical: spacing.lg,
-    borderRadius: 16,
-    alignItems: "center",
-    marginTop: "auto",
-  },
-  continueButtonText: {
-    ...typography.subtitle,
-    color: "#FFFFFF",
-    fontWeight: "700",
-  },
-});
+const createStyles = (colors: ColorPalette) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    scrollView: {
+      flex: 1,
+    },
+    header: {
+      padding: spacing.lg,
+      paddingTop: spacing.xxl,
+    },
+    backButton: {
+      paddingVertical: spacing.sm,
+      marginBottom: spacing.md,
+      alignSelf: "flex-start",
+    },
+    backButtonText: {
+      ...typography.body,
+      color: colors.primary,
+      fontWeight: "600",
+    },
+    title: {
+      ...typography.h1,
+      color: colors.textPrimary,
+      marginBottom: spacing.xs,
+    },
+    subtitle: {
+      ...typography.body,
+      color: colors.textSecondary,
+      marginBottom: spacing.lg,
+    },
+    balanceCard: {
+      backgroundColor: colors.cardBackground,
+      borderRadius: borderRadius.lg,
+      padding: spacing.lg,
+      marginTop: spacing.md,
+      alignItems: "center",
+      ...shadows.md,
+    },
+    balanceLabel: {
+      ...typography.bodySmall,
+      color: colors.textSecondary,
+      marginBottom: spacing.xs,
+    },
+    balanceAmount: {
+      ...typography.h2,
+      color: colors.primary,
+      fontWeight: "700",
+    },
+    providerSection: {
+      padding: spacing.lg,
+    },
+    sectionTitle: {
+      ...typography.h3,
+      color: colors.textPrimary,
+      marginBottom: spacing.lg,
+    },
+    providerCard: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.cardBackground,
+      borderRadius: borderRadius.lg,
+      padding: spacing.lg,
+      marginBottom: spacing.md,
+      ...shadows.md,
+    },
+    providerContent: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+    },
+    providerLogo: {
+      fontSize: 40,
+      marginRight: spacing.md,
+    },
+    providerInfo: {
+      flex: 1,
+    },
+    providerName: {
+      ...typography.h4,
+      color: colors.textPrimary,
+      marginBottom: spacing.xs,
+    },
+    providerDescription: {
+      ...typography.bodySmall,
+      color: colors.textSecondary,
+      lineHeight: 18,
+    },
+    chevron: {
+      fontSize: 28,
+      color: colors.textSecondary,
+      marginLeft: spacing.sm,
+    },
+    paymentMethodSection: {
+      padding: spacing.lg,
+    },
+    paymentMethodCard: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.cardBackground,
+      borderRadius: borderRadius.lg,
+      padding: spacing.lg,
+      marginBottom: spacing.md,
+      ...shadows.md,
+    },
+    paymentMethodContent: {
+      flex: 1,
+    },
+    paymentMethodName: {
+      ...typography.h4,
+      color: colors.textPrimary,
+      marginBottom: spacing.xs,
+    },
+    paymentMethodDescription: {
+      ...typography.bodySmall,
+      color: colors.textSecondary,
+      lineHeight: 18,
+    },
+    loadingContainer: {
+      padding: spacing.xxl,
+      alignItems: "center",
+    },
+    loadingText: {
+      ...typography.body,
+      color: colors.textSecondary,
+      marginTop: spacing.md,
+    },
+    emptyText: {
+      ...typography.body,
+      color: colors.textSecondary,
+      textAlign: "center",
+      padding: spacing.xxl,
+    },
+    webViewContainer: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    webViewHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      padding: spacing.lg,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+      backgroundColor: colors.cardBackground,
+      ...shadows.sm,
+    },
+    webViewTitle: {
+      ...typography.h3,
+      color: colors.textPrimary,
+    },
+    closeButton: {
+      width: 40,
+      height: 40,
+      borderRadius: borderRadius.full,
+      backgroundColor: colors.backgroundSecondary,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    closeButtonText: {
+      fontSize: 24,
+      color: colors.textPrimary,
+    },
+    webView: {
+      flex: 1,
+    },
+  });

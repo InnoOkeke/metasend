@@ -15,7 +15,7 @@ import { sendUsdcWithPaymaster, TransferIntent, TransferResult } from "../../ser
 import { getUsdcBalance } from "../../services/blockchain";
 import { useTheme } from "../../providers/ThemeProvider";
 import type { ColorPalette } from "../../utils/theme";
-import { spacing, typography } from "../../utils/theme";
+import { spacing, typography, borderRadius, shadows } from "../../utils/theme";
 import { useToast } from "../../utils/toast";
 import type { RootStackParamList } from "../../navigation/RootNavigator";
 
@@ -492,12 +492,13 @@ const createStyles = (colors: ColorPalette) =>
     },
     card: {
       backgroundColor: colors.cardBackground,
-      borderRadius: 18,
+      borderRadius: borderRadius.lg,
       padding: spacing.lg,
       gap: spacing.md,
+      ...shadows.md,
     },
     title: {
-      ...typography.subtitle,
+      ...typography.h3,
       color: colors.textPrimary,
     },
     subtitle: {
@@ -531,8 +532,8 @@ const createStyles = (colors: ColorPalette) =>
     },
     modalContent: {
       backgroundColor: colors.cardBackground,
-      borderTopLeftRadius: 24,
-      borderTopRightRadius: 24,
+      borderTopLeftRadius: borderRadius.xl,
+      borderTopRightRadius: borderRadius.xl,
       paddingBottom: spacing.xl,
       maxHeight: "90%",
     },
@@ -547,15 +548,14 @@ const createStyles = (colors: ColorPalette) =>
       borderBottomColor: colors.border,
     },
     modalTitle: {
-      ...typography.subtitle,
-      fontSize: 20,
+      ...typography.h4,
       fontWeight: "700",
       color: colors.textPrimary,
     },
     modalClose: {
       width: 32,
       height: 32,
-      borderRadius: 16,
+      borderRadius: borderRadius.full,
       backgroundColor: colors.background,
       justifyContent: "center",
       alignItems: "center",
@@ -625,7 +625,7 @@ const createStyles = (colors: ColorPalette) =>
     cancelButton: {
       flex: 1,
       paddingVertical: spacing.md,
-      borderRadius: 12,
+      borderRadius: borderRadius.md,
       borderWidth: 1,
       borderColor: colors.border,
       backgroundColor: colors.background,
@@ -640,10 +640,11 @@ const createStyles = (colors: ColorPalette) =>
     confirmButton: {
       flex: 1,
       paddingVertical: spacing.md,
-      borderRadius: 12,
+      borderRadius: borderRadius.md,
       backgroundColor: colors.primary,
       alignItems: "center",
       justifyContent: "center",
+      ...shadows.sm,
     },
     confirmButtonDisabled: {
       opacity: 0.6,

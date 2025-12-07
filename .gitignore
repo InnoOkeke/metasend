@@ -2,6 +2,7 @@
 
 # dependencies
 node_modules/
+docs/
 
 # Expo
 .expo/
@@ -52,3 +53,5 @@ typechain-types/
 # Test files with sensitive data
 test-email.js
 test-*.js
+
+/src/generated/prisma

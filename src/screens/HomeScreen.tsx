@@ -12,7 +12,7 @@ import { listTransfers, TransferRecord } from "../services/transfers";
 import { getUsdcBalance, getUsdcTransactions, type BlockchainTransaction } from "../services/blockchain";
 import { getPendingTransfers, type PendingTransferSummary, claimPendingTransfer, autoClaimPendingTransfers } from "../services/api";
 import { RootStackParamList } from "../navigation/RootNavigator";
-import { spacing, typography } from "../utils/theme";
+import { spacing, typography, borderRadius, shadows } from "../utils/theme";
 import type { ColorPalette } from "../utils/theme";
 import { formatRelativeDate, formatShortAddress } from "../utils/format";
 import { SettingsScreen } from "./SettingsScreen";
@@ -782,12 +782,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
                   style={styles.inlineSendButton}
                   onPress={() => {
                     setIsDepositModalVisible(false);
-                    navigation.navigate("Deposit");
+                    navigation.navigate("AddFunds");
                   }}
                 >
                   <View style={styles.inlineSendButtonCopy}>
-                    <Text style={styles.inlineSendButtonTitle}>Local Payment Method</Text>
-                    <Text style={styles.inlineSendButtonSubtitle}>Bank transfer, Card</Text>
+                    <Text style={styles.inlineSendButtonTitle}>Local Payment Methods</Text>
+                    <Text style={styles.inlineSendButtonSubtitle}>Bank transfer, Card, Coinbase</Text>
                   </View>
                   <Text style={styles.inlineSendBadge}>🏦</Text>
                 </TouchableOpacity>
@@ -796,12 +796,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
                   style={styles.inlineSendButton}
                   onPress={() => {
                     setIsDepositModalVisible(false);
-                    navigation.navigate("AddFunds");
+                    navigation.navigate("Deposit");
                   }}
                 >
                   <View style={styles.inlineSendButtonCopy}>
                     <Text style={styles.inlineSendButtonTitle}>Wallet or Exchange</Text>
-                    <Text style={styles.inlineSendButtonSubtitle}>Buy crypto with cards, bank, or mobile money</Text>
+                    <Text style={styles.inlineSendButtonSubtitle}>Send from external wallet</Text>
                   </View>
                   <Text style={styles.inlineSendBadge}>👛</Text>
                 </TouchableOpacity>
@@ -853,7 +853,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
                   style={styles.inlineSendButton}
                   onPress={() => {
                     setIsWithdrawModalVisible(false);
-                    setSelectedRampType("offramp");
+                    navigation.navigate("OffRamp");
                   }}
                 >
                   <View style={styles.inlineSendButtonCopy}>
@@ -1296,44 +1296,35 @@ const createStyles = (colors: ColorPalette) =>
     },
     heroCard: {
       backgroundColor: colors.primary,
-      borderRadius: 28,
+      borderRadius: borderRadius.xxl,
       padding: spacing.xl,
       marginHorizontal: spacing.lg,
-      marginTop: 64, // bring card further down
+      marginTop: 64,
       marginBottom: spacing.md,
+      ...shadows.xl,
       shadowColor: colors.primary,
-      shadowOffset: { width: 0, height: 8 },
-      shadowOpacity: 0.15,
-      shadowRadius: 20,
-      elevation: 8,
       borderWidth: 1,
       borderColor: `${colors.primary}20`,
     },
     pendingTransfersCard: {
       backgroundColor: colors.cardBackground,
-      borderRadius: 20,
+      borderRadius: borderRadius.xl,
       padding: spacing.lg,
       marginHorizontal: spacing.lg,
       marginBottom: spacing.lg,
       borderWidth: 1,
       borderColor: `${colors.primary}26`,
-      shadowColor: colors.primary,
-      shadowOffset: { width: 0, height: 6 },
-      shadowOpacity: 0.06,
-      shadowRadius: 14,
-      elevation: 4,
+      ...shadows.lg,
       gap: spacing.md,
     },
     pendingTitle: {
-      ...typography.subtitle,
+      ...typography.h4,
       color: colors.textPrimary,
-      fontSize: 18,
       fontWeight: "700",
     },
     pendingSubtitle: {
-      ...typography.body,
+      ...typography.bodySmall,
       color: colors.textSecondary,
-      fontSize: 13,
     },
     pendingRow: {
       flexDirection: "row",
@@ -1357,11 +1348,12 @@ const createStyles = (colors: ColorPalette) =>
     pendingClaimButton: {
       paddingVertical: spacing.sm,
       paddingHorizontal: spacing.md,
-      borderRadius: 12,
+      borderRadius: borderRadius.md,
       backgroundColor: colors.primary,
       minWidth: 88,
       alignItems: "center",
       justifyContent: "center",
+      ...shadows.sm,
     },
     pendingClaimButtonDisabled: {
       opacity: 0.6,
@@ -1384,9 +1376,10 @@ const createStyles = (colors: ColorPalette) =>
       alignItems: "center",
       justifyContent: "center",
       paddingVertical: spacing.sm,
-      borderRadius: 12,
+      borderRadius: borderRadius.md,
       backgroundColor: colors.textPrimary,
       marginTop: spacing.sm,
+      ...shadows.sm,
     },
     claimAllButtonText: {
       color: colors.background,
@@ -1482,7 +1475,7 @@ const createStyles = (colors: ColorPalette) =>
       backgroundColor: "rgba(255, 255, 255, 0.2)",
       paddingHorizontal: spacing.md,
       paddingVertical: spacing.md,
-      borderRadius: 16,
+      borderRadius: borderRadius.lg,
       borderWidth: 1,
       borderColor: "rgba(255, 255, 255, 0.3)",
     },
@@ -1500,16 +1493,12 @@ const createStyles = (colors: ColorPalette) =>
     actionIconContainer: {
       width: 48,
       height: 48,
-      borderRadius: 24,
+      borderRadius: borderRadius.full,
       backgroundColor: colors.cardBackground,
       alignItems: "center",
       justifyContent: "center",
       marginBottom: spacing.xs,
-      shadowColor: "#000",
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.08,
-      shadowRadius: 8,
-      elevation: 3,
+      ...shadows.md,
       borderWidth: 1,
       borderColor: `${colors.border}50`,
     },
@@ -1532,9 +1521,8 @@ const createStyles = (colors: ColorPalette) =>
       alignItems: 'center',
     },
     sectionTitle: {
-      ...typography.subtitle,
+      ...typography.h4,
       color: colors.textPrimary,
-      fontSize: 18,
       fontWeight: "600",
       marginBottom: spacing.xs,
     },
@@ -1568,12 +1556,8 @@ const createStyles = (colors: ColorPalette) =>
       alignItems: "center",
       backgroundColor: colors.cardBackground,
       padding: spacing.lg,
-      borderRadius: 20,
-      shadowColor: "#000",
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.08,
-      shadowRadius: 8,
-      elevation: 3,
+      borderRadius: borderRadius.xl,
+      ...shadows.md,
       borderWidth: 1,
       borderColor: `${colors.border}40`,
     },
@@ -1610,10 +1594,11 @@ const createStyles = (colors: ColorPalette) =>
       backgroundColor: colors.cardBackground,
       paddingHorizontal: 12,
       paddingVertical: 8,
-      borderRadius: 20,
+      borderRadius: borderRadius.xl,
       borderWidth: 1,
       borderColor: colors.border,
       gap: 4,
+      ...shadows.sm,
     },
     locationEmoji: {
       fontSize: 16,
@@ -1738,7 +1723,7 @@ const createStyles = (colors: ColorPalette) =>
     modalOptionIcon: {
       width: 48,
       height: 48,
-      borderRadius: 12,
+      borderRadius: borderRadius.md,
       backgroundColor: `${colors.primary}14`,
       alignItems: "center",
       justifyContent: "center",
@@ -1773,8 +1758,8 @@ const createStyles = (colors: ColorPalette) =>
     },
     inlineSendSheet: {
       backgroundColor: colors.cardBackground,
-      borderTopLeftRadius: 24,
-      borderTopRightRadius: 24,
+      borderTopLeftRadius: borderRadius.xl,
+      borderTopRightRadius: borderRadius.xl,
       padding: spacing.lg,
       gap: spacing.md,
     },
@@ -1791,7 +1776,7 @@ const createStyles = (colors: ColorPalette) =>
     inlineSendButton: {
       borderWidth: 1,
       borderColor: colors.border,
-      borderRadius: 18,
+      borderRadius: borderRadius.lg,
       padding: spacing.md,
       backgroundColor: colors.background,
       flexDirection: "row",
@@ -1877,14 +1862,10 @@ const createStyles = (colors: ColorPalette) =>
     },
     rampProviderCard: {
       backgroundColor: colors.cardBackground,
-      borderRadius: 16,
+      borderRadius: borderRadius.lg,
       padding: spacing.lg,
       marginBottom: spacing.md,
-      shadowColor: "#000",
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.08,
-      shadowRadius: 8,
-      elevation: 3,
+      ...shadows.md,
     },
     rampProviderHeader: {
       flexDirection: "row",
@@ -1975,11 +1956,7 @@ const createStyles = (colors: ColorPalette) =>
       backgroundColor: colors.cardBackground,
       paddingBottom: spacing.lg,
       paddingTop: spacing.xs,
-      shadowColor: "#000",
-      shadowOffset: { width: 0, height: -4 },
-      shadowOpacity: 0.1,
-      shadowRadius: 12,
-      elevation: 10,
+      ...shadows.lg,
     },
     tabItem: {
       flex: 1,

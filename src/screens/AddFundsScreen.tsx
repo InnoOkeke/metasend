@@ -8,13 +8,14 @@ import {
     ActivityIndicator,
     Modal,
     Pressable,
+    Animated,
 } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { WebView } from "react-native-webview";
 import { useAuth } from "../providers/Web3AuthProvider";
 import { useTheme } from "../providers/ThemeProvider";
 import { RootStackParamList } from "../navigation/RootNavigator";
-import { spacing, typography } from "../utils/theme";
+import { spacing, typography, borderRadius, shadows } from "../utils/theme";
 import type { ColorPalette } from "../utils/theme";
 import {
     buildRampUrlWithSession,
@@ -46,11 +47,20 @@ export const AddFundsScreen: React.FC<AddFundsScreenProps> = ({ navigation }) =>
     const [webViewLoading, setWebViewLoading] = useState(true);
     const [rampUrl, setRampUrl] = useState<string | null>(null);
 
+    const fadeAnim = useMemo(() => new Animated.Value(0), []);
+
     // Fetch available providers on mount
     useEffect(() => {
         getAvailableProviders("onramp").then(providers => {
             setAvailableProviders(providers);
         });
+
+        // Fade in animation
+        Animated.timing(fadeAnim, {
+            toValue: 1,
+            duration: 300,
+            useNativeDriver: true,
+        }).start();
     }, []);
 
     // Fetch payment methods when Coinbase is selected
@@ -125,18 +135,33 @@ export const AddFundsScreen: React.FC<AddFundsScreenProps> = ({ navigation }) =>
         setSelectedPaymentMethod(null);
     };
 
+    const handleBack = () => {
+        if (selectedProvider) {
+            setSelectedProvider(null);
+            setSelectedPaymentMethod(null);
+        } else {
+            navigation.goBack();
+        }
+    };
+
     return (
         <View style={styles.container}>
             <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
-                <Text style={styles.title}>Add Funds</Text>
-                <Text style={styles.subtitle}>
-                    Choose a payment provider to add funds to your wallet
-                </Text>
+                {/* Header */}
+                <View style={styles.header}>
+                    <TouchableOpacity onPress={handleBack} style={styles.backButton}>
+                        <Text style={styles.backButtonText}>← Back</Text>
+                    </TouchableOpacity>
+                    <Text style={styles.title}>Local Payment Methods</Text>
+                    <Text style={styles.subtitle}>
+                        Choose a payment provider to add funds to your wallet
+                    </Text>
+                </View>
 
                 {/* Provider Selection */}
                 {!selectedProvider && (
-                    <>
-                        <Text style={styles.sectionTitle}>Select Provider</Text>
+                    <Animated.View style={[styles.providerSection, { opacity: fadeAnim }]}>
+                        <Text style={styles.sectionTitle}>Select Payment Provider</Text>
                         {availableProviders.map((provider) => {
                             const info = getProviderInfo(provider);
                             if (!info.supportsBuy) return null;
@@ -146,25 +171,27 @@ export const AddFundsScreen: React.FC<AddFundsScreenProps> = ({ navigation }) =>
                                     key={provider}
                                     style={styles.providerCard}
                                     onPress={() => handleProviderSelect(provider)}
+                                    activeOpacity={0.7}
                                 >
-                                    <View style={styles.providerHeader}>
+                                    <View style={styles.providerContent}>
                                         <Text style={styles.providerLogo}>{info.logo}</Text>
-                                        <Text style={styles.providerName}>{info.name}</Text>
+                                        <View style={styles.providerInfo}>
+                                            <Text style={styles.providerName}>{info.name}</Text>
+                                            <Text style={styles.providerDescription}>
+                                                {info.description}
+                                            </Text>
+                                        </View>
                                     </View>
-                                    <Text style={styles.providerDescription}>{info.description}</Text>
+                                    <Text style={styles.chevron}>›</Text>
                                 </TouchableOpacity>
                             );
                         })}
-                    </>
+                    </Animated.View>
                 )}
 
                 {/* Payment Method Selection (Coinbase only) */}
                 {selectedProvider === "coinbase" && (
-                    <>
-                        <Pressable style={styles.backButton} onPress={() => setSelectedProvider(null)}>
-                            <Text style={styles.backButtonText}>← Back to providers</Text>
-                        </Pressable>
-
+                    <Animated.View style={[styles.paymentMethodSection, { opacity: fadeAnim }]}>
                         <Text style={styles.sectionTitle}>Select Payment Method</Text>
 
                         {loadingPaymentMethods ? (
@@ -176,17 +203,27 @@ export const AddFundsScreen: React.FC<AddFundsScreenProps> = ({ navigation }) =>
                             availablePaymentMethods.map((method) => (
                                 <TouchableOpacity
                                     key={method}
-                                    style={styles.providerCard}
+                                    style={styles.paymentMethodCard}
                                     onPress={() => handlePaymentMethodSelect(method)}
+                                    activeOpacity={0.7}
                                 >
-                                    <Text style={styles.providerName}>{getPaymentMethodName(method)}</Text>
-                                    <Text style={styles.providerDescription}>{getPaymentMethodDescription(method)}</Text>
+                                    <View style={styles.paymentMethodContent}>
+                                        <Text style={styles.paymentMethodName}>
+                                            {getPaymentMethodName(method)}
+                                        </Text>
+                                        <Text style={styles.paymentMethodDescription}>
+                                            {getPaymentMethodDescription(method)}
+                                        </Text>
+                                    </View>
+                                    <Text style={styles.chevron}>›</Text>
                                 </TouchableOpacity>
                             ))
                         ) : (
-                            <Text style={styles.emptyText}>No payment methods available for your region</Text>
+                            <Text style={styles.emptyText}>
+                                No payment methods available for your region
+                            </Text>
                         )}
-                    </>
+                    </Animated.View>
                 )}
             </ScrollView>
 
@@ -241,59 +278,102 @@ const createStyles = (colors: ColorPalette) =>
         },
         scrollView: {
             flex: 1,
+        },
+        header: {
             padding: spacing.lg,
-        },
-        title: {
-            ...typography.title,
-            color: colors.textPrimary,
-            marginBottom: spacing.sm,
-        },
-        subtitle: {
-            ...typography.body,
-            color: colors.textSecondary,
-            marginBottom: spacing.xl,
-        },
-        sectionTitle: {
-            ...typography.subtitle,
-            color: colors.textPrimary,
-            marginBottom: spacing.md,
-            marginTop: spacing.lg,
-        },
-        providerCard: {
-            backgroundColor: colors.cardBackground,
-            borderRadius: 12,
-            padding: spacing.lg,
-            marginBottom: spacing.md,
-            borderWidth: 1,
-            borderColor: colors.border,
-        },
-        providerHeader: {
-            flexDirection: "row",
-            alignItems: "center",
-            marginBottom: spacing.sm,
-        },
-        providerLogo: {
-            fontSize: 32,
-            marginRight: spacing.md,
-        },
-        providerName: {
-            ...typography.subtitle,
-            color: colors.textPrimary,
-        },
-        providerDescription: {
-            ...typography.body,
-            color: colors.textSecondary,
+            paddingTop: spacing.xxl,
         },
         backButton: {
             paddingVertical: spacing.sm,
             marginBottom: spacing.md,
+            alignSelf: "flex-start",
         },
         backButtonText: {
             ...typography.body,
             color: colors.primary,
+            fontWeight: "600",
+        },
+        title: {
+            ...typography.h1,
+            color: colors.textPrimary,
+            marginBottom: spacing.xs,
+        },
+        subtitle: {
+            ...typography.body,
+            color: colors.textSecondary,
+            marginBottom: spacing.lg,
+        },
+        providerSection: {
+            padding: spacing.lg,
+        },
+        sectionTitle: {
+            ...typography.h3,
+            color: colors.textPrimary,
+            marginBottom: spacing.lg,
+        },
+        providerCard: {
+            flexDirection: "row",
+            alignItems: "center",
+            backgroundColor: colors.cardBackground,
+            borderRadius: borderRadius.lg,
+            padding: spacing.lg,
+            marginBottom: spacing.md,
+            ...shadows.md,
+        },
+        providerContent: {
+            flex: 1,
+            flexDirection: "row",
+            alignItems: "center",
+        },
+        providerLogo: {
+            fontSize: 40,
+            marginRight: spacing.md,
+        },
+        providerInfo: {
+            flex: 1,
+        },
+        providerName: {
+            ...typography.h4,
+            color: colors.textPrimary,
+            marginBottom: spacing.xs,
+        },
+        providerDescription: {
+            ...typography.bodySmall,
+            color: colors.textSecondary,
+            lineHeight: 18,
+        },
+        chevron: {
+            fontSize: 28,
+            color: colors.textSecondary,
+            marginLeft: spacing.sm,
+        },
+        paymentMethodSection: {
+            padding: spacing.lg,
+        },
+        paymentMethodCard: {
+            flexDirection: "row",
+            alignItems: "center",
+            backgroundColor: colors.cardBackground,
+            borderRadius: borderRadius.lg,
+            padding: spacing.lg,
+            marginBottom: spacing.md,
+            ...shadows.md,
+        },
+        paymentMethodContent: {
+            flex: 1,
+        },
+        paymentMethodName: {
+            ...typography.h4,
+            color: colors.textPrimary,
+            marginBottom: spacing.xs,
+        },
+        paymentMethodDescription: {
+            ...typography.bodySmall,
+            color: colors.textSecondary,
+            lineHeight: 18,
         },
         loadingContainer: {
-            padding: spacing.xl,
+            padding: spacing.xxl,
             alignItems: "center",
         },
         loadingText: {
@@ -305,7 +385,7 @@ const createStyles = (colors: ColorPalette) =>
             ...typography.body,
             color: colors.textSecondary,
             textAlign: "center",
-            padding: spacing.xl,
+            padding: spacing.xxl,
         },
         webViewContainer: {
             flex: 1,
@@ -319,13 +399,19 @@ const createStyles = (colors: ColorPalette) =>
             borderBottomWidth: 1,
             borderBottomColor: colors.border,
             backgroundColor: colors.cardBackground,
+            ...shadows.sm,
         },
         webViewTitle: {
-            ...typography.title,
+            ...typography.h3,
             color: colors.textPrimary,
         },
         closeButton: {
-            padding: spacing.sm,
+            width: 40,
+            height: 40,
+            borderRadius: borderRadius.full,
+            backgroundColor: colors.backgroundSecondary,
+            justifyContent: "center",
+            alignItems: "center",
         },
         closeButtonText: {
             fontSize: 24,

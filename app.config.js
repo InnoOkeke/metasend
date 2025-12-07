@@ -22,7 +22,7 @@ export default ({ config }) => ({
     web3AuthClientId: process.env.WEB3AUTH_CLIENT_ID || "",
 
     // Circle Configuration
-    circleApiKey: process.env.CIRCLE_API_KEY || "TEST_API_KEY:057a0d954d6cf4e928bc81ef6260b363:d00b829867e430f09d861d6e3ff372d8",
+    circleApiKey: process.env.CIRCLE_API_KEY || "",
 
     // Ramp Providers
     moonpayApiKey: process.env.MOONPAY_API_KEY || "",

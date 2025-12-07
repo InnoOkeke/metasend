@@ -1,0 +1,278 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = "postgresql://johndoe:randompassword@localhost:5432/mydb?schema=public"
+}
+
+model User {
+  id            String   @id @default(uuid())
+  userId        String   @unique // External ID (e.g., from auth provider)
+  email         String   @unique
+  emailVerified Boolean  @default(false)
+  wallets       Json?    // Stores { base: "0x..." }
+  profile       Json?    // Stores { displayName: "...", avatar: "..." }
+  createdAt     DateTime @default(now())
+  lastLoginAt   DateTime @default(now())
+
+  // Relations
+  sentPendingTransfers     PendingTransfer[]     @relation("Sender")
+  contacts                 Contact[]
+  notifications            Notification[]
+  sentTransfers            Transfer[]            @relation("Sender")
+  createdPaymentRequests   PaymentRequest[]      @relation("Creator")
+  createdTipJars           TipJar[]              @relation("Creator")
+  sentTips                 Tip[]                 @relation("Tipper")
+  createdInvoices          Invoice[]             @relation("InvoiceCreator")
+  sentGifts                Gift[]                @relation("GiftSender")
+}
+
+model PendingTransfer {
+  id                        String   @id @default(uuid())
+  transferId                String   @unique
+  recipientEmail            String
+  senderUserId              String
+  sender                    User     @relation("Sender", fields: [senderUserId], references: [userId])
+  senderEmail               String
+  senderName                String?
+
+  amount                    String
+  token                     String
+  tokenAddress              String
+  chain                     String   // "base"
+  decimals                  Int
+
+  status                    String   // "pending" | "claimed" | "cancelled" | "expired"
+
+  escrowAddress             String?
+  escrowPrivateKeyEncrypted String?
+  transactionHash           String?
+
+  escrowTransferId          String?
+  escrowTxHash              String?
+  escrowStatus              String?
+  recipientHash             String?
+  recipientWallet           String?
+  lastChainSyncAt           DateTime?
+
+  message                   String?
+  createdAt                 DateTime @default(now())
+  expiresAt                 DateTime
+  claimedAt                 DateTime?
+  claimedByUserId           String?
+  claimTransactionHash      String?
+
+  @@index([recipientEmail])
+  @@index([senderUserId])
+  @@index([status])
+}
+
+model Contact {
+  id             String   @id @default(uuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [userId])
+  recipientEmail String
+  recipientUserId String?
+  recipientName  String?
+  lastSentAt     DateTime @default(now())
+  totalSent      Int      @default(0)
+  favorite       Boolean  @default(false)
+
+  @@unique([userId, recipientEmail])
+  @@index([userId])
+}
+
+model Notification {
+  id             String   @id @default(uuid())
+  notificationId String   @unique
+  userId         String
+  user           User     @relation(fields: [userId], references: [userId])
+  type           String   // "transfer_received" | ...
+  title          String
+  message        String
+  metadata       Json?
+  read           Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Transfer {
+  id              String   @id @default(uuid())
+  senderWallet    String
+  senderUserId    String?
+  sender          User?    @relation("Sender", fields: [senderUserId], references: [userId])
+  
+  // Storing strict TransferRecord fields
+  // Assuming flexible structure or using JSON for intent details to match existing flexibility
+  // For strictness, let's map the core fields if possible, but TransferRecord in types wasn't fully shown in view_file. 
+  // Based on usage in mongoDatabase: senderWallet, intent.senderUserId
+  
+  data            Json     // Storing the full transfer record blob for now to ensure compatibility
+  createdAt       DateTime @default(now())
+
+  @@index([senderWallet])
+}
+
+model PaymentRequest {
+  id             String   @id @default(uuid())
+  requestId      String   @unique
+  creatorUserId  String
+  creator        User     @relation("Creator", fields: [creatorUserId], references: [userId])
+  creatorEmail   String
+  creatorName    String?
+
+  amount         String
+  token          String
+  chain          String
+  description    String
+
+  payerEmail     String?
+  payerUserId    String?
+  payerName      String?
+
+  status         String   // "pending" | "paid" | "cancelled" | "expired"
+  
+  paidAt         DateTime?
+  transactionHash String?
+
+  createdAt      DateTime @default(now())
+  expiresAt      DateTime?
+  metadata       Json?
+
+  @@index([creatorUserId])
+  @@index([payerEmail])
+}
+
+model TipJar {
+  id               String   @id @default(uuid())
+  jarId            String   @unique
+  creatorUserId    String
+  creator          User     @relation("Creator", fields: [creatorUserId], references: [userId])
+  creatorEmail     String
+  creatorName      String?
+  creatorAvatar    String?
+
+  title            String
+  description      String?
+  username         String?  @unique
+  socialLinks      Json?
+  walletAddresses  Json?
+  suggestedAmounts Json?    // Array of numbers
+  acceptedTokens   Json?    // Array of objects
+
+  status           String   // "active" | "paused" | "closed"
+  totalTipsReceived Int     @default(0)
+  tipCount         Int      @default(0)
+
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  tips             Tip[]
+}
+
+model Tip {
+  id              String   @id @default(uuid())
+  tipId           String   @unique
+  jarId           String
+  jar             TipJar   @relation(fields: [jarId], references: [jarId])
+
+  tipperUserId    String?
+  tipper          User?    @relation("Tipper", fields: [tipperUserId], references: [userId])
+  tipperEmail     String?
+  tipperName      String?
+  isAnonymous     Boolean  @default(false)
+
+  amount          String
+  token           String
+  chain           String
+  message         String?
+
+  transactionHash String
+
+  createdAt       DateTime @default(now())
+}
+
+model Invoice {
+  id              String   @id @default(uuid())
+  invoiceId       String   @unique
+  invoiceNumber   String   @unique
+
+  creatorUserId   String
+  creator         User     @relation("InvoiceCreator", fields: [creatorUserId], references: [userId])
+  creatorEmail    String
+  creatorName     String?
+  creatorAddress  String?
+
+  clientEmail     String
+  clientUserId    String?
+  clientName      String?
+  clientAddress   String?
+
+  items           Json     // Array of items
+  subtotal        String
+  tax             String?
+  taxRate         String?
+  total           String
+  token           String
+  chain           String
+
+  status          String   // "draft" | "sent" | "paid" | "overdue" | "cancelled"
+
+  issueDate       DateTime
+  dueDate         DateTime
+  paidAt          DateTime?
+  transactionHash String?
+
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([creatorUserId])
+  @@index([clientEmail])
+}
+
+model Gift {
+  id              String   @id @default(uuid())
+  giftId          String   @unique
+  
+  senderUserId    String
+  sender          User     @relation("GiftSender", fields: [senderUserId], references: [userId])
+  senderEmail     String
+  senderName      String?
+
+  recipientEmail  String
+  recipientUserId String?
+  recipientName   String?
+
+  amount          String
+  token           String
+  chain           String
+  theme           String
+  message         String?
+
+  giftCode        String   @unique
+
+  pendingTransferId String? // Could relation to PendingTransfer if needed, but loose coupling is fine
+
+  escrowAddress             String?
+  escrowPrivateKeyEncrypted String?
+
+  status          String   // "pending" | "claimed" | "expired" | "cancelled"
+
+  transactionHash      String?
+  claimTransactionHash String?
+
+  createdAt       DateTime @default(now())
+  expiresAt       DateTime?
+  claimedAt       DateTime?
+
+  @@index([senderUserId])
+  @@index([recipientEmail])
+  @@index([giftCode])
+}

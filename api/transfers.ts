@@ -1,6 +1,6 @@
 import { Request, Response, Router } from "express";
 import { z } from "zod";
-import mongoDatabase from "../src/services/mongoDatabase";
+import { db } from "../src/services/database";
 import type { TransferRecord } from "../src/types/transfers";
 
 const router = Router();
@@ -46,7 +46,6 @@ router.get('/', async (req: Request, res: Response) => {
     return res.status(401).json({ success: false, error: "Unauthorized" });
   }
   try {
-    const db = mongoDatabase;
     const filter: ListFilter = {};
     if (typeof req.query.senderWallet === "string") {
       filter.senderWallet = req.query.senderWallet;
@@ -76,7 +75,6 @@ router.get('/', async (req: Request, res: Response) => {
 router.post('/', async (req: Request, res: Response) => {
   if (!authorize(req)) return res.status(401).json({ success: false, error: 'Unauthorized' });
   try {
-    const db = mongoDatabase;
     const parsed = TransferRecordSchema.safeParse(req.body);
     if (!parsed.success) return badRequest(res, parsed.error.message);
     await db.saveTransferRecord(parsed.data as TransferRecord);

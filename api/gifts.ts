@@ -5,7 +5,7 @@
 
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { z } from "zod";
-import mongoDb from "../src/services/mongoDatabase";
+import { db } from "../src/services/database";
 import { userDirectoryService } from "../src/services/UserDirectoryService";
 import { pendingTransferService } from "../src/services/PendingTransferService";
 import { CryptoGift, GiftStatus, GiftTheme } from "../src/types/database";
@@ -40,7 +40,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const { giftId, senderUserId, recipientEmail } = req.query;
 
       if (giftId) {
-        const gift = await mongoDb.getGiftById(giftId as string);
+        const gift = await db.getGiftById(giftId as string);
         if (!gift) {
           return res.status(404).json({ error: "Gift not found" });
         }
@@ -48,12 +48,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
 
       if (senderUserId) {
-        const gifts = await mongoDb.getGiftsBySender(senderUserId as string);
+        const gifts = await db.getGiftsBySender(senderUserId as string);
         return res.status(200).json(gifts);
       }
 
       if (recipientEmail) {
-        const gifts = await mongoDb.getGiftsByRecipient(recipientEmail as string);
+        const gifts = await db.getGiftsByRecipient(recipientEmail as string);
         return res.status(200).json(gifts);
       }
 
@@ -138,7 +138,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         };
       }
 
-      await mongoDb.createGift(gift);
+      await db.createGift(gift);
       return res.status(201).json(gift);
     }
 
@@ -150,7 +150,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(400).json({ error: "Missing giftId or action" });
       }
 
-      const gift = await mongoDb.getGiftById(giftId as string);
+      const gift = await db.getGiftById(giftId as string);
       if (!gift) {
         return res.status(404).json({ error: "Gift not found" });
       }
@@ -169,7 +169,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
 
         const data = validation.data;
-        const updated = await mongoDb.updateGift(giftId as string, {
+        const updated = await db.updateGift(giftId as string, {
           status: "claimed" as GiftStatus,
           recipientUserId: data.recipientUserId,
           claimTransactionHash: data.claimTransactionHash,
@@ -194,7 +194,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           }
         }
 
-        const updated = await mongoDb.updateGift(giftId as string, {
+        const updated = await db.updateGift(giftId as string, {
           status: "cancelled" as GiftStatus,
         });
 
@@ -212,7 +212,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           return res.status(400).json({ error: "Only pending gifts can expire" });
         }
 
-        const updated = await mongoDb.updateGift(giftId as string, {
+        const updated = await db.updateGift(giftId as string, {
           status: "expired" as GiftStatus,
         });
         return res.status(200).json(updated);

@@ -268,3 +268,63 @@ export type CryptoGift = {
   expiresAt?: string;
   claimedAt?: string;
 };
+
+export type Gift = CryptoGift;
+
+export type BillCategory = "airtime" | "data" | "electricity" | "tv" | "internet";
+export type BillStatus = "pending" | "processing" | "success" | "failed";
+
+export type BillPayment = {
+  billId: string;
+  userId: string;
+
+  // Provider details
+  provider: string; // e.g., "reloadly", "vtpass"
+  category: BillCategory;
+  productCode: string;
+
+  // Payment details
+  amount: string; // USDC amount
+  amountLocal: string; // Amount in local currency (e.g., NGN)
+  currencyLocal: string;
+  exchangeRate: string;
+
+  // Target (phone number, meter number, smartcard number)
+  targetNumber: string;
+
+  // Status
+  status: BillStatus;
+  externalReference?: string;
+
+  transactionHash?: string; // USDC deduction tx
+
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type CashReserveStrategy = "conservative" | "balanced" | "max_yield";
+
+export type CashReserveProfile = {
+  userId: string;
+  isEnabled: boolean;
+  strategy: CashReserveStrategy;
+  minBalanceBuffer: string; // Amount of USDC to keep liquid in main wallet
+  totalAllocated: string;
+  totalEarnings: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type CashReserveAllocation = {
+  allocationId: string;
+  userId: string;
+  protocol: "aave" | "moonwell" | "compound";
+  token: string; // e.g. "USDC"
+  amount: string;
+  apy: string; // e.g. "0.05" for 5%
+  status: "active" | "redeemed";
+  earned: string;
+  createdAt: string;
+  updatedAt: string;
+};
+

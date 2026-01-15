@@ -5,7 +5,7 @@
 
 import { Request, Response, Router } from "express";
 import { z } from "zod";
-import mongoDb from "../src/services/mongoDatabase";
+import { db } from "../src/services/database";
 import { PaymentRequest, PaymentRequestStatus } from "../src/types/database";
 
 const CreatePaymentRequestSchema = z.object({
@@ -35,16 +35,16 @@ router.get('/', async (req: Request, res: Response) => {
   try {
     const { creatorUserId, payerEmail, requestId } = req.query;
     if (requestId && typeof requestId === 'string') {
-      const request = await mongoDb.getPaymentRequestById(requestId);
+      const request = await db.getPaymentRequestById(requestId);
       if (!request) return res.status(404).json({ error: 'Payment request not found' });
       return res.status(200).json(request);
     }
     if (creatorUserId && typeof creatorUserId === 'string') {
-      const requests = await mongoDb.getPaymentRequestsByCreator(creatorUserId);
+      const requests = await db.getPaymentRequestsByCreator(creatorUserId);
       return res.status(200).json(requests);
     }
     if (payerEmail && typeof payerEmail === 'string') {
-      const requests = await mongoDb.getPaymentRequestsByPayer(payerEmail);
+      const requests = await db.getPaymentRequestsByPayer(payerEmail);
       return res.status(200).json(requests);
     }
     return res.status(400).json({ error: 'Missing query parameters' });
@@ -82,7 +82,7 @@ router.post('/', async (req: Request, res: Response) => {
       expiresAt,
     };
 
-    await mongoDb.createPaymentRequest(request);
+    await db.createPaymentRequest(request);
     return res.status(201).json(request);
   } catch (err) {
     console.error('Payment requests POST error:', err);
@@ -98,7 +98,7 @@ router.patch('/', async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'Missing requestId or action' });
     }
 
-    const request = await mongoDb.getPaymentRequestById(requestId);
+    const request = await db.getPaymentRequestById(requestId);
     if (!request) return res.status(404).json({ error: 'Payment request not found' });
 
     if (action === 'pay') {
@@ -116,13 +116,13 @@ router.patch('/', async (req: Request, res: Response) => {
         paidAt: new Date().toISOString(),
       };
 
-      const updated = await mongoDb.updatePaymentRequest(requestId, updates);
+      const updated = await db.updatePaymentRequest(requestId, updates);
       return res.status(200).json(updated);
     }
 
     if (action === 'cancel') {
       if (request.status !== 'pending') return res.status(400).json({ error: 'Payment request is not pending' });
-      const updated = await mongoDb.updatePaymentRequest(requestId, { status: 'cancelled' as PaymentRequestStatus });
+      const updated = await db.updatePaymentRequest(requestId, { status: 'cancelled' as PaymentRequestStatus });
       return res.status(200).json(updated);
     }
 

@@ -4,7 +4,7 @@
  */
 
 import { z } from "zod";
-import mongoDatabase from "./mongoDatabase";
+import { db as mongoDatabase } from "./database";
 import { escrowService } from "./EscrowService";
 import { emailNotificationService } from "./EmailNotificationService";
 import { userDirectoryService } from "./UserDirectoryService";

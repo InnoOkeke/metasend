@@ -37,6 +37,7 @@ import processExpiryHandler from './api/cron/process-expiry';
 import sendRemindersHandler from './api/cron/send-reminders';
 import internationalQuotesHandler from './api/international/quotes';
 import internationalTransfersHandler from './api/international/transfers';
+import billsHandler from './api/bills';
 
 // Mount API routes (adapted from Vercel to Express)
 // Mount express Routers directly

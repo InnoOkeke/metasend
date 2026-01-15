@@ -1,6 +1,6 @@
 # MetaSend Mobile
 
-MetaSend is an Expo React Native application that lets users send USDC to any email address using a Coinbase embedded smart wallet on Base. Transfers are gasless thanks to Coinbase Paymaster integration, and recipients without an account receive an email invitation to claim their funds after onboarding.
+MetaSend is a mobile application that lets users send USDC to any email address using a Coinbase embedded smart wallet on Base. Transfers are gasless thanks to Coinbase Paymaster integration, and recipients without an account receive an email invitation to claim their funds after onboarding.
 
 ## Features
 
@@ -104,7 +104,6 @@ Choose one email provider and set its API key:
 | `TRANSAK_API_KEY` / `TRANSAK_SECRET_KEY` | Transak pricing API + optional secret |
 | `PAYCREST_API_KEY` / `PAYCREST_SECRET_KEY` | Paycrest rates API credentials |
 | `ALCHEMY_PAY_API_KEY` | Alchemy Pay connector key (optional) |
-| `MERCURYO_API_KEY` | Mercuryo API key (optional) |
 | `PAYANT_API_KEY` | Payant API key (optional) |
 | `PAYBIS_API_KEY` | Paybis API key (optional) |
 

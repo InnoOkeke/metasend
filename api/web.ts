@@ -4,7 +4,7 @@
  */
 
 import { Request, Response, Router } from "express";
-import mongoDb from "../src/services/mongoDatabase";
+import { db } from "../src/services/database";
 
 const GIFT_THEMES: Record<string, { emoji: string; background: string; primary: string; accent: string }> = {
   birthday: { emoji: "🎂", background: "#FEF3C7", primary: "#F59E0B", accent: "#B45309" },
@@ -51,11 +51,11 @@ async function handleClaim(transferId: string, res: Response) {
   }
 
   try {
-    let transfer: any = await mongoDb.getPendingTransferById(transferId);
+    let transfer: any = await db.getPendingTransferById(transferId);
 
     // If no transfer found, check if it's a gift ID
     if (!transfer) {
-      const gift = await mongoDb.getGiftById(transferId);
+      const gift = await db.getGiftById(transferId);
       if (gift) {
         // Treat gift as a transfer for claim UI
         if (gift.status === "claimed") {
@@ -105,7 +105,7 @@ async function handlePayment(requestId: string, res: Response) {
   }
 
   try {
-    const request = await mongoDb.getPaymentRequestById(requestId);
+    const request = await db.getPaymentRequestById(requestId);
 
     if (!request) {
       return res.status(404).send(getErrorPage("Payment request not found"));
@@ -133,7 +133,7 @@ async function handleGift(giftId: string, res: Response) {
   }
 
   try {
-    const gift = await mongoDb.getGiftById(giftId);
+    const gift = await db.getGiftById(giftId);
 
     if (!gift) {
       return res.status(404).send(getErrorPage("Gift not found"));
@@ -167,7 +167,7 @@ async function handleTip(jarId: string, res: Response) {
   }
 
   try {
-    const jar = await mongoDb.getTipJarById(jarId);
+    const jar = await db.getTipJarById(jarId);
 
     if (!jar) {
       return res.status(404).send(getErrorPage("Tip jar not found"));

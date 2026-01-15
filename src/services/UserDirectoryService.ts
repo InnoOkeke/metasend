@@ -4,7 +4,7 @@
  */
 
 import { z } from "zod";
-import mongoDatabase from "./mongoDatabase";
+import { db as mongoDatabase } from "./database";
 import { User, ChainType } from "../types/database";
 
 declare const require: any;

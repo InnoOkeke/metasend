@@ -18,15 +18,15 @@ router.get('/', async (req: Request, res: Response) => {
       success: true,
       status: 'healthy',
       timestamp: new Date().toISOString(),
-      mongoConfigured: Boolean(process.env.MONGODB_URI)
+      dbConfigured: Boolean(process.env.DATABASE_URL)
     });
   }
   if (!authorize(req)) {
     return res.status(401).json({ success: false, error: 'Unauthorized' });
   }
   try {
-    // Check if MongoDB is configured
-    if (!process.env.MONGODB_URI) {
+    // Check if Database is configured
+    if (!process.env.DATABASE_URL) {
       return res.status(500).json({ success: false, error: 'Database not configured' });
     }
     const dbPromise = getDatabase();
@@ -66,7 +66,7 @@ router.get('/', async (req: Request, res: Response) => {
 router.post('/', async (req: Request, res: Response) => {
   if (!authorize(req)) return res.status(401).json({ success: false, error: 'Unauthorized' });
   try {
-    if (!process.env.MONGODB_URI) return res.status(500).json({ success: false, error: 'Database not configured' });
+    if (!process.env.DATABASE_URL) return res.status(500).json({ success: false, error: 'Database not configured' });
     const dbPromise = getDatabase();
     const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('Database connection timeout')), 8000));
     const db = (await Promise.race([dbPromise, timeoutPromise])) as Awaited<ReturnType<typeof getDatabase>>;
@@ -122,7 +122,7 @@ router.post('/', async (req: Request, res: Response) => {
 router.patch('/', async (req: Request, res: Response) => {
   if (!authorize(req)) return res.status(401).json({ success: false, error: 'Unauthorized' });
   try {
-    if (!process.env.MONGODB_URI) return res.status(500).json({ success: false, error: 'Database not configured' });
+    if (!process.env.DATABASE_URL) return res.status(500).json({ success: false, error: 'Database not configured' });
     const dbPromise = getDatabase();
     const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('Database connection timeout')), 8000));
     const db = (await Promise.race([dbPromise, timeoutPromise])) as Awaited<ReturnType<typeof getDatabase>>;

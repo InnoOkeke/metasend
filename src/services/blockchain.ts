@@ -4,7 +4,7 @@
  */
 
 import { createPublicClient, http, encodeFunctionData, parseUnits } from "viem";
-import { baseSepolia } from "viem/chains";
+import { base } from "viem/chains";
 import { USDC_TOKEN_ADDRESS, USDC_DECIMALS, BASE_RPC_URL } from "../config/coinbase";
 
 // ERC-20 ABI (minimal - just what we need)
@@ -50,7 +50,7 @@ export type BlockchainTransaction = {
 
 // Create public client for reading blockchain state
 const publicClient = createPublicClient({
-  chain: baseSepolia,
+  chain: base,
   transport: http(BASE_RPC_URL),
 });
 
@@ -123,7 +123,7 @@ export async function getUsdcTransactions(
 ): Promise<BlockchainTransaction[]> {
   try {
     const currentBlock = await publicClient.getBlockNumber();
-    
+
     // Fetch last ~10000 blocks (approximately 1 day on Base)
     const fromBlock = currentBlock - 10000n;
 

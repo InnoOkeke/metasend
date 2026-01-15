@@ -5,7 +5,7 @@
 
 import { Request, Response, Router } from "express";
 import { z } from "zod";
-import mongoDb from "../src/services/mongoDatabase";
+import { db } from "../src/services/database";
 import { Invoice, InvoiceStatus, InvoiceItem } from "../src/types/database";
 
 const InvoiceItemSchema = z.object({
@@ -44,25 +44,25 @@ router.get('/', async (req: Request, res: Response) => {
   try {
     const { invoiceId, invoiceNumber, creatorUserId, clientEmail } = req.query;
     if (invoiceId) {
-      const invoice = await mongoDb.getInvoiceById(invoiceId as string);
+      const invoice = await db.getInvoiceById(invoiceId as string);
       if (!invoice) {
         return res.status(404).json({ error: "Invoice not found" });
       }
       return res.status(200).json(invoice);
     }
     if (invoiceNumber) {
-      const invoice = await mongoDb.getInvoiceByNumber(invoiceNumber as string);
+      const invoice = await db.getInvoiceByNumber(invoiceNumber as string);
       if (!invoice) {
         return res.status(404).json({ error: "Invoice not found" });
       }
       return res.status(200).json(invoice);
     }
     if (creatorUserId) {
-      const invoices = await mongoDb.getInvoicesByCreator(creatorUserId as string);
+      const invoices = await db.getInvoicesByCreator(creatorUserId as string);
       return res.status(200).json(invoices);
     }
     if (clientEmail) {
-      const invoices = await mongoDb.getInvoicesByClient(clientEmail as string);
+      const invoices = await db.getInvoicesByClient(clientEmail as string);
       return res.status(200).json(invoices);
     }
     return res.status(400).json({ error: "Missing query parameters" });
@@ -108,7 +108,7 @@ router.post('/', async (req: Request, res: Response) => {
       createdAt: now,
       updatedAt: now,
     };
-    await mongoDb.createInvoice(invoice);
+    await db.createInvoice(invoice);
     return res.status(201).json(invoice);
   } catch (err) {
     return res.status(500).json({ error: "Internal server error" });
@@ -121,7 +121,7 @@ router.patch('/', async (req: Request, res: Response) => {
     if (!invoiceId || !action) {
       return res.status(400).json({ error: "Missing invoiceId or action" });
     }
-    const invoice = await mongoDb.getInvoiceById(invoiceId as string);
+    const invoice = await db.getInvoiceById(invoiceId as string);
     if (!invoice) {
       return res.status(404).json({ error: "Invoice not found" });
     }
@@ -130,7 +130,7 @@ router.patch('/', async (req: Request, res: Response) => {
       if (invoice.status !== "draft") {
         return res.status(400).json({ error: "Only draft invoices can be sent" });
       }
-      const updated = await mongoDb.updateInvoice(invoiceId as string, { status: "sent" as InvoiceStatus, updatedAt: now });
+      const updated = await db.updateInvoice(invoiceId as string, { status: "sent" as InvoiceStatus, updatedAt: now });
       return res.status(200).json(updated);
     }
     if (action === "pay") {
@@ -142,14 +142,14 @@ router.patch('/', async (req: Request, res: Response) => {
         return res.status(400).json({ error: "Invoice cannot be paid in current status" });
       }
       const data = validation.data;
-      const updated = await mongoDb.updateInvoice(invoiceId as string, { status: "paid" as InvoiceStatus, transactionHash: data.transactionHash, paidAt: now, updatedAt: now });
+      const updated = await db.updateInvoice(invoiceId as string, { status: "paid" as InvoiceStatus, transactionHash: data.transactionHash, paidAt: now, updatedAt: now });
       return res.status(200).json(updated);
     }
     if (action === "cancel") {
       if (invoice.status === "paid") {
         return res.status(400).json({ error: "Paid invoices cannot be cancelled" });
       }
-      const updated = await mongoDb.updateInvoice(invoiceId as string, { status: "cancelled" as InvoiceStatus, updatedAt: now });
+      const updated = await db.updateInvoice(invoiceId as string, { status: "cancelled" as InvoiceStatus, updatedAt: now });
       return res.status(200).json(updated);
     }
     return res.status(400).json({ error: "Invalid action" });

@@ -5,7 +5,7 @@
 
 import { Request, Response, Router } from "express";
 import { z } from "zod";
-import mongoDb from "../src/services/mongoDatabase";
+import { db } from "../src/services/database";
 import { TipJar, Tip, TipJarStatus } from "../src/types/database";
 
 const CreateTipJarSchema = z.object({
@@ -58,25 +58,25 @@ router.get('/', async (req: Request, res: Response) => {
   try {
     const { jarId, creatorUserId, tipperUserId, username, type } = req.query;
     if (username && typeof username === 'string') {
-      const jar = await mongoDb.getTipJarByUsername(username);
+      const jar = await db.getTipJarByUsername(username);
       if (!jar) return res.status(404).json({ error: 'Tip jar not found' });
       return res.status(200).json(jar);
     }
     if (jarId && typeof jarId === 'string' && type !== 'tips') {
-      const jar = await mongoDb.getTipJarById(jarId);
+      const jar = await db.getTipJarById(jarId);
       if (!jar) return res.status(404).json({ error: 'Tip jar not found' });
       return res.status(200).json(jar);
     }
     if (jarId && typeof jarId === 'string' && type === 'tips') {
-      const tips = await mongoDb.getTipsByJar(jarId);
+      const tips = await db.getTipsByJar(jarId);
       return res.status(200).json(tips);
     }
     if (creatorUserId && typeof creatorUserId === 'string') {
-      const jars = await mongoDb.getTipJarsByCreator(creatorUserId);
+      const jars = await db.getTipJarsByCreator(creatorUserId);
       return res.status(200).json(jars);
     }
     if (tipperUserId && typeof tipperUserId === 'string') {
-      const tips = await mongoDb.getTipsByTipper(tipperUserId);
+      const tips = await db.getTipsByTipper(tipperUserId);
       return res.status(200).json(tips);
     }
     return res.status(400).json({ error: 'Missing query parameters' });
@@ -118,7 +118,7 @@ router.post('/', async (req: Request, res: Response) => {
         updatedAt: now,
       };
 
-      await mongoDb.createTipJar(jar);
+      await db.createTipJar(jar);
       return res.status(201).json(jar);
     }
 
@@ -141,7 +141,7 @@ router.post('/', async (req: Request, res: Response) => {
         }
 
         // Check if recipient has an active tip jar
-        const existingJars = await mongoDb.getTipJarsByCreator(data.recipientUserId);
+        const existingJars = await db.getTipJarsByCreator(data.recipientUserId);
         const activeJar = existingJars.find(jar => jar.status === 'active');
 
         if (activeJar) {
@@ -169,7 +169,7 @@ router.post('/', async (req: Request, res: Response) => {
           };
 
           try {
-            const result = await mongoDb.createTipJar(newJar);
+            const result = await db.createTipJar(newJar);
             if (!result) {
               console.error('[tips] createTipJar returned falsy value:', result);
               return res.status(500).json({ error: 'Failed to create tip jar', details: 'createTipJar returned falsy value' });
@@ -190,7 +190,7 @@ router.post('/', async (req: Request, res: Response) => {
         return res.status(400).json({ error: 'Failed to determine tip jar' });
       }
 
-      const jar = await mongoDb.getTipJarById(jarId);
+      const jar = await db.getTipJarById(jarId);
       if (!jar) {
         console.error('[tips] tip jar not found after creation:', jarId);
         return res.status(404).json({ error: 'Tip jar not found' });
@@ -219,7 +219,7 @@ router.post('/', async (req: Request, res: Response) => {
       };
 
       try {
-        await mongoDb.createTip(tip);
+        await db.createTip(tip);
       } catch (err) {
         const errorMsg = (err && typeof err === 'object' && 'message' in err) ? (err as any).message : String(err);
         console.error('[tips] failed to create tip:', errorMsg);
@@ -228,7 +228,7 @@ router.post('/', async (req: Request, res: Response) => {
 
       const amount = parseFloat(String(data.amount));
       try {
-        await mongoDb.updateTipJar(jarId, {
+        await db.updateTipJar(jarId, {
           totalTipsReceived: (jar.totalTipsReceived || 0) + amount,
           tipCount: (jar.tipCount || 0) + 1,
           updatedAt: now,
@@ -258,7 +258,7 @@ router.patch('/', async (req: Request, res: Response) => {
     const validStatuses: TipJarStatus[] = ['active', 'paused', 'closed'];
     if (!validStatuses.includes(status as TipJarStatus)) return res.status(400).json({ error: 'Invalid status' });
 
-    const updated = await mongoDb.updateTipJar(jarId, { status: status as TipJarStatus, updatedAt: new Date().toISOString() });
+    const updated = await db.updateTipJar(jarId, { status: status as TipJarStatus, updatedAt: new Date().toISOString() });
     if (!updated) return res.status(404).json({ error: 'Tip jar not found' });
     return res.status(200).json(updated);
   } catch (error) {
